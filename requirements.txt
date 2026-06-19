@@ -1,0 +1,10 @@
+streamlit
+torch
+torchvision
+ultralytics
+opencv-python
+numpy
+pandas
+openpyxl
+pillow
+scikit-learn

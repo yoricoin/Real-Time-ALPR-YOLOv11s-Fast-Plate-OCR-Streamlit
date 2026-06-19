@@ -1,0 +1,27 @@
+# datasets
+DATASETIDPLATES/
+DZDATASET2.0/
+ocr_dataset/
+
+# training outputs
+runs/
+
+# models
+*.pth
+*.pt
+*.h5
+!models/
+!models/best.pt
+!models/plate_ocr_digits.pth
+
+# results
+*.xlsx
+*.pptx
+
+# cache
+__pycache__/
+
+# system
+.DS_Store
+.vscode/
+.idea/
