@@ -8,3 +8,7 @@ pandas
 openpyxl
 pillow
 scikit-learn
+requests
+fast-plate-ocr
+onnxruntime-gpu==1.21.1
+python-pptx

@@ -1,0 +1,32 @@
+[
+  {
+    "weights": "best.pt",
+    "split": "test",
+    "imgsz": 416,
+    "precision": 95.7,
+    "recall": 82.02,
+    "map50": 87.86,
+    "map50_95": 62.07,
+    "inference_ms": 2.13
+  },
+  {
+    "weights": "best.pt",
+    "split": "test",
+    "imgsz": 640,
+    "precision": 93.53,
+    "recall": 85.81,
+    "map50": 91.01,
+    "map50_95": 64.04,
+    "inference_ms": 3.05
+  },
+  {
+    "weights": "best_v2.pt",
+    "split": "test",
+    "imgsz": 640,
+    "precision": 94.55,
+    "recall": 86.52,
+    "map50": 93.0,
+    "map50_95": 63.93,
+    "inference_ms": 7.34
+  }
+]

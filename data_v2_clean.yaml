@@ -1,0 +1,7 @@
+path: c:/Users/tahaa/OneDrive/Documentos/9rayya3.0/projetCOMPUTERV/DEEPLEARNINGPROJECT/dataset_v2_splits
+train: train.txt
+val: val_clean.txt
+test: test_clean.txt
+
+nc: 1
+names: ['license-plate']

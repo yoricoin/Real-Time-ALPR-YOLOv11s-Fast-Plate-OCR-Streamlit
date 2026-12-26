@@ -1,0 +1,103 @@
+{
+  "n_test": 73,
+  "total_chars": 505,
+  "crnn_alnum": {
+    "exact_count": 38,
+    "exact_pct": 52.05,
+    "char_acc_pct": 88.91,
+    "errors_sample": [
+      {
+        "file": "1033IR.png",
+        "gt": "1033IR",
+        "pred": "1033MR"
+      },
+      {
+        "file": "2348XR25.jpg",
+        "gt": "2348XR25",
+        "pred": "2378XR2"
+      },
+      {
+        "file": "34EN9199.png",
+        "gt": "34EN9199",
+        "pred": "39EW9199"
+      },
+      {
+        "file": "381ATK83_1.png",
+        "gt": "381ATK83",
+        "pred": "381ATK03"
+      },
+      {
+        "file": "55SG53.jpg",
+        "gt": "55SG53",
+        "pred": "55SC53"
+      },
+      {
+        "file": "5658YA22.jpg",
+        "gt": "5658YA22",
+        "pred": "5658YA"
+      },
+      {
+        "file": "75N1960G.png",
+        "gt": "75N1960G",
+        "pred": "75W1960"
+      },
+      {
+        "file": "AC508V.png",
+        "gt": "AC508V",
+        "pred": "AC508VV"
+      },
+      {
+        "file": "AE330NJ.jpg",
+        "gt": "AE330NJ",
+        "pred": "AE330HJ"
+      },
+      {
+        "file": "AL193VP.jpg",
+        "gt": "AL193VP",
+        "pred": "AI193VP"
+      }
+    ]
+  },
+  "fast_plate_ocr": {
+    "exact_count": 66,
+    "exact_pct": 90.41,
+    "char_acc_pct": 97.03,
+    "errors_sample": [
+      {
+        "file": "381ATK83_1.png",
+        "gt": "381ATK83",
+        "pred": "381ATK63"
+      },
+      {
+        "file": "75N1960G.png",
+        "gt": "75N1960G",
+        "pred": "75N19606"
+      },
+      {
+        "file": "I008646.png",
+        "gt": "I008646",
+        "pred": "IOO8646"
+      },
+      {
+        "file": "IICE3083.png",
+        "gt": "IICE3083",
+        "pred": "11CE3083"
+      },
+      {
+        "file": "PH20CNP.png",
+        "gt": "PH20CNP",
+        "pred": ""
+      },
+      {
+        "file": "PI36KOG.png",
+        "gt": "PI36KOG",
+        "pred": "P136KOG"
+      },
+      {
+        "file": "YB75711.png",
+        "gt": "YB75711",
+        "pred": "YBZ5711"
+      }
+    ]
+  }
+}

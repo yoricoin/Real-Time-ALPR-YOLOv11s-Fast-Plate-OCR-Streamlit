@@ -1,0 +1,61 @@
+{
+  "total_chars": 505,
+  "crnn": {
+    "substitutions": 38,
+    "deletions_missing": 14,
+    "insertions_added": 4,
+    "total_edit_distance": 56,
+    "char_acc_pct": 88.91,
+    "top5_confusions": [
+      [
+        "N -> W",
+        4
+      ],
+      [
+        "W -> V",
+        3
+      ],
+      [
+        "Z -> 7",
+        2
+      ],
+      [
+        "M -> W",
+        2
+      ],
+      [
+        "9 -> 8",
+        2
+      ]
+    ]
+  },
+  "fast": {
+    "substitutions": 8,
+    "deletions_missing": 7,
+    "insertions_added": 0,
+    "total_edit_distance": 15,
+    "char_acc_pct": 97.03,
+    "top5_confusions": [
+      [
+        "I -> 1",
+        3
+      ],
+      [
+        "0 -> O",
+        2
+      ],
+      [
+        "8 -> 6",
+        1
+      ],
+      [
+        "G -> 6",
+        1
+      ],
+      [
+        "7 -> Z",
+        1
+      ]
+    ]
+  }
+}

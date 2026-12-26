@@ -14,12 +14,22 @@ runs/
 !models/best.pt
 !models/plate_ocr_digits.pth
 
-# results
+# results & documents (kept locally, not pushed)
 *.xlsx
 *.pptx
+*.pdf
+SOUTENANCE_*.html
+GUIDE_SOUTENANCE_*.md
+RAPPORT_*.md
+RAPPORT_*.tex
 
 # cache
 __pycache__/
+.venv/
+.venv_ort_gpu/
+.ultralytics/
+dataset_v2_splits/
+.train_v2.pid
 
 # system
 .DS_Store

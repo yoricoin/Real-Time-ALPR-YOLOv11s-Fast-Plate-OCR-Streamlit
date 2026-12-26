@@ -1,120 +1,78 @@
-# 🚗 PlateScan Pro — Numeric-Only ALPR System
+# Real-Time ALPR — YOLOv11s + Fast-Plate-OCR + Streamlit
 
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-%23EE4C2C.svg?logo=PyTorch&logoColor=white)](https://pytorch.org/)
-[![YOLOv11](https://img.shields.io/badge/YOLO-v11-green.svg)](https://github.com/ultralytics/ultralytics)
-[![Streamlit](https://img.shields.io/badge/Streamlit-%23FF4B4B.svg?logo=Streamlit&logoColor=white)](https://streamlit.io/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.5.1%2Bcu121-EE4C2C.svg?logo=PyTorch&logoColor=white)](https://pytorch.org/)
+[![YOLOv11s](https://img.shields.io/badge/YOLO-v11s-0B6B2E.svg)](https://docs.ultralytics.com/models/yolo11/)
+[![Fast-Plate-OCR](https://img.shields.io/badge/OCR-Fast--Plate--OCR%20GPU-0B6B2E.svg)](https://github.com/ankandrew/fast-plate-ocr)
+[![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B.svg?logo=Streamlit&logoColor=white)](https://streamlit.io/)
 
-**PlateScan Pro** is a high-performance, two-stage Automatic License Plate Recognition (ALPR) system specialized for license plates that contain only numbers. Built with **YOLOv11** for spatial plate localization and a custom **CRNN (CNN + Bi-LSTM + CTC Loss)** for sequence transcription, the platform provides an interactive Streamlit-based web dashboard for real-time inference, security audits, and data exporting.
+Real-time Automatic License Plate Recognition (ALPR) system for Latin-alphabet plates (`0–9`, `A–Z`), built with **YOLOv11s** for plate localization, **Fast-Plate-OCR** (`cct-s-v2-global-model` on ONNX Runtime GPU) for character recognition, and an interactive **Streamlit** interface.
 
----
-
-
-
-*   **Two-Stage Deep Learning Pipeline:** Combining state-of-the-art spatial detection (YOLOv11) with temporal sequence recognition (CRNN).
-*   **Numeric Typographic Fine-Tuning:** The OCR reader is specifically fine-tuned on numeric-only plate formatting, resolving standard ambiguities (e.g., distinguishing between `0` and `8`).
-*   **Interactive Web Dashboard:** Clean, responsive UI built with Streamlit offering:
-    *   **Inference Methods:** Real-time webcam feed integration and drag-and-drop image uploads.
-    *   **Live Metrics:** Computes inference speed in milliseconds and model confidence scores in real-time.
-    *   **Security Blacklist Alerts:** Real-time warning alarms if a vehicle on the security blacklist is detected.
-    *   **Session History:** Keeps a live audit log of scanned plates, exportable directly to **Excel/CSV**.
-    *   **Model Performance Tab:** Dynamic dashboards displaying training losses, mAP curves, confusion matrices, and validation batches.
+**Authors:** Taha AKAJJAJ & Mohamed Rayan SOULEIMANI (EMSI — 5th Year IIR, Computer Vision & Intelligent Applications).
 
 ---
 
-## 🧠 System Architecture
+## Architecture & Pipeline
 
-The pipeline processes input images in a sequential workflow:
-
-```mermaid
-graph TD
-    A[Vehicle Image Input] --> B[YOLOv11 Nano Detector]
-    B -->|Bounding Box Coords| C[ROI Extraction & Crop]
-    C --> D[OpenCV Preprocessing & CLAHE Contrast Filter]
-    D -->|128x32 Grayscale Tensor| E[CRNN Feature Extractor - CNN]
-    E --> F[Sequence Modeler - Bidirectional LSTM]
-    F --> G[CTC Loss Decoder]
-    G --> H[Final Decoded Plate Text]
+```text
+Image / Webcam (OpenCV CAP_DSHOW)
+  └──▶ YOLOv11s (640×640, cuda:0, conf ≥ 0.30)
+         └──▶ Crop (+4% margin)
+                └──▶ Fast-Plate-OCR (ONNX CUDAExecutionProvider)
+                       └──▶ SIV Formatting (AA-123-AA) + Streamlit History / Excel Export
 ```
 
-### 1. Detection Stage (YOLOv11 Nano)
-- Trained on **35,000 vehicle images** to generalize detection across various weather, lighting conditions, and angles.
-- Extracted license plate bounding boxes are processed in `< 50ms`.
+---
 
-### 2. Recognition Stage (CRNN + CTC)
-- **CNN Backbone:** Extracts visual features from the cropped plate image.
-- **Bidirectional LSTM:** Captures temporal patterns and dependencies of numbers from left-to-right and right-to-left.
-- **CTC Loss:** Decodes variable-length sequences without requiring manual per-character alignment coordinates.
+## Key Verified Results
+
+### 1. Plate Detection (`YOLOv11s`, `640×640`, 30 epochs on RTX 4060 Laptop)
+- **Clean Dataset (`data_v2_clean.yaml`, `16 339` images):** merged from `DATASETIDPLATES` (`14 334` images) and `DZDATASET2.0` (`2 005` images, detection only).
+- **Inter-Split Deduplication:** perceptual `dHash` (`≤ 4`) + `SHA-256` audit removed `21` near-duplicates from validation (`val_clean = 1 164` images, `test_clean = 497` images / `623` plates, `0` leak).
+
+| Split | Images | Precision | Recall | mAP@50 | mAP@50-95 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`val_clean`** | 1 164 | 87.02 % | 84.20 % | **87.76 %** | 46.60 % |
+| **`test_clean`** | 497 | **94.55 %** | **86.52 %** | **93.00 %** | **63.93 %** |
+
+### 2. OCR Benchmark (`kaggle_ds6/test` — `73` European plates, `505` chars)
+Compared a custom PyTorch **CRNN** (`7 Conv + 2×BiLSTM + CTC`, trained on `20 000` synthetic `kaggle_ds5` + `588×8` `kaggle_ds6/train`, selected on `74` `val`) against **Fast-Plate-OCR**:
+
+| OCR Engine | Exact Plate Match (`x / 73`) | Exact Match (%) | Char Accuracy (%) |
+| :--- | :---: | :---: | :---: |
+| Custom CRNN (`0–9, A–Z`) | 38 / 73 | 52.05 % | 88.91 % |
+| **Fast-Plate-OCR (`cct-s-v2-global-model`)** | **66 / 73** | **90.41 %** | **97.03 %** |
+
+### 3. End-to-End Latency (`batch=1`, RTX 4060 Laptop)
+- **Pure Python GPU pipeline (`alpr_pipeline_v2.py`):** `77.59 ms` median (`18.98 ms` imread + `39.82 ms` YOLO GPU + `0.40 ms` crop + `13.90 ms` OCR GPU).
+- **Live Streamlit App (`app_v2_only.py`):** `~130 – 190 ms` (`128–191 ms` observed in steady state, `5–8 FPS`, excluding cold-start initialization).
 
 ---
 
-## 📈 Performance & Data Augmentation
+## Project Structure
 
-A critical focus of this project was combating model overfitting and handling noisy environmental images. Initially, training the OCR model on 2,000 real license plate crops yielded a **52.25% "Perfect Match" accuracy** (where 100% of characters must be read correctly).
-
-By implementing **Dynamic Data Augmentation** at training time, we simulated various real-world camera artifacts:
-*   **Gaussian Noise & Motion Blur:** Simulating low-light CCTV noise and high-speed motion.
-*   **Random Affine Transformations:** Adjusting shearing and rotation to handle camera angles.
-*   **CLAHE Filter:** Enhancing local contrasts prior to OCR inference.
-
-> [!TIP]
-> **Key Result:** This data optimization strategy boosted the validation "Perfect Match" accuracy from **52.25% to 75%**, proving that structured data prep outperforms simple model parameter tuning.
-
-
-
-```directory
+```text
 DEEPLEARNINGPROJECT/
-├── README.md                              # Main documentation (this file)
-├── app.py                                 # Streamlit Web Dashboard application
-├── alpr_pipeline.py                       # Unified YOLO + CRNN inference pipeline
-├── model_ocr.py                           # PyTorch CRNN architecture definition
-├── requirements.txt                       # Project python dependencies
-├── data.yaml                              # YOLOv11 training config
-├── plate_ocr_digits.pth                   # Fine-tuned PyTorch OCR weights (33MB)
-├── Script_Presentation_Oral.md            # Speech notes for oral presentation
-├── ETAT_DU_PROJET.md                      # Project timeline and tracking status
-├── Rapport_ALPR_Final_40Pages.md          # Full 40-page academic report (French)
-├── figures/                               # UML and architecture figures
-│   ├── Figure_12_UML_Classes.png
-│   └── Figure_CNN_Tenseurs.png
-├── runs/detect/license_plate_detector/    # YOLOv11 training output, metrics & weights
-│   ├── weights/best.pt                    # Best YOLOv11 weights (5.4MB)
-│   ├── confusion_matrix_normalized.png    # Validation confusion matrix
-│   └── results.png                        # Training loss curves
-└── scripts_entrainement/                  # PyTorch & YOLO training scripts
-    ├── generate_synthetic_plates.py       # Data generator for synthetic training
-    ├── generate_0_8_focus.py              # Focused synthetic generator for 0/8 distinction
-    ├── train_pytorch_ocr.py               # CRNN OCR training pipeline
-    └── test_ocr_accuracy.py               # OCR validation and metrics test script
+├── app_v2_only.py                  # Main Streamlit web app (YOLOv11s + Fast-Plate-OCR)
+├── alpr_pipeline_v2.py             # Inference pipeline (GPU YOLO + CUDA ONNX OCR + SIV formatting)
+├── model_ocr.py                    # Custom PyTorch CRNN architecture
+├── data_v2_clean.yaml              # Deduplicated YOLO dataset config
+├── requirements.txt                # Python dependencies
+├── figures/                        # Confusion matrices, OCR charts & Streamlit screenshots
+├── models/                         # Saved JSON benchmarks & weights (ignored if > limit)
+├── scripts_entrainement/           # Training, deduplication & evaluation scripts
+├── RAPPORT_PROJET_ALPR_V10.pdf     # Final project report (19 pages)
+├── SOUTENANCE_ALPR_GPU.pptx        # Defense presentation (PowerPoint)
+└── SOUTENANCE_ALPR_GPU.html        # Interactive web defense presentation
 ```
 
 ---
 
-## Setup & Installation
+## Quick Start
 
-### Prerequisites
-*   Python 3.12+
-*   NVIDIA GPU + CUDA Toolkit (Recommended for accelerated training/inference)
-
-### Step-by-Step Installation
-
-1.  **Clone the Repository:**
-    ```bash
-    git clone https://github.com/your-username/PlateScan-Pro.git
-    cd PlateScan-Pro
-    ```
-
-2.  **Install Dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-3.  **Run the Streamlit Dashboard:**
-    ```bash
-    py -3.12 -m streamlit run app.py
-    ```
-
-
-
-
-
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app_v2_only.py
+```

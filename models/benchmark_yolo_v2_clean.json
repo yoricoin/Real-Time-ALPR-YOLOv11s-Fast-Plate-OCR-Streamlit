@@ -1,0 +1,22 @@
+[
+  {
+    "weights": "best_v2.pt",
+    "split": "val",
+    "imgsz": 640,
+    "precision": 87.02,
+    "recall": 84.2,
+    "map50": 87.76,
+    "map50_95": 46.6,
+    "inference_ms": 4.42
+  },
+  {
+    "weights": "best_v2.pt",
+    "split": "test",
+    "imgsz": 640,
+    "precision": 94.55,
+    "recall": 86.52,
+    "map50": 93.0,
+    "map50_95": 63.93,
+    "inference_ms": 5.45
+  }
+]

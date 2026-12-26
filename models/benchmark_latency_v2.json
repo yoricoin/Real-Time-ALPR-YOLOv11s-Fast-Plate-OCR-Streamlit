@@ -1,0 +1,22 @@
+{
+  "n_warmup": 10,
+  "n_measured": 100,
+  "n_plates_detected": 124,
+  "yolo_device": "cuda:0",
+  "ocr_device": "cuda",
+  "median_ms": {
+    "imread": 18.98,
+    "yolo": 39.82,
+    "crop": 0.4,
+    "ocr": 13.9,
+    "total": 77.59
+  },
+  "mean_ms": {
+    "imread": 22.2,
+    "yolo": 52.31,
+    "crop": 0.53,
+    "ocr": 17.74,
+    "total": 92.79
+  },
+  "p95_total_ms": 183.91
+}

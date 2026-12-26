@@ -1,0 +1,12 @@
+[
+  {
+    "weights": "best.pt",
+    "split": "test",
+    "imgsz": 640,
+    "precision": 93.53,
+    "recall": 85.81,
+    "map50": 91.01,
+    "map50_95": 64.04,
+    "inference_ms": 4.12
+  }
+]

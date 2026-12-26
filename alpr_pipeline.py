@@ -1,79 +1,109 @@
-import torch
+import re
+import time
 import cv2
 import numpy as np
-import os
 from ultralytics import YOLO
-from model_ocr import CRNN
+from fast_plate_ocr import LicensePlateRecognizer
+
+
+def format_plate_display(raw_text: str, region: str | None = None) -> str:
+    """Formate lisiblement les plaques françaises SIV (AA-123-AA) si reconnu."""
+    clean = re.sub(r"[^A-Z0-9]", "", (raw_text or "").upper())
+    if re.fullmatch(r"[A-Z]{2}\d{3}[A-Z]{2}", clean):
+        return f"{clean[:2]}-{clean[2:5]}-{clean[5:]}"
+    return clean
+
 
 class ALPRPipeline:
-    def __init__(self, yolo_path, ocr_path):
+    def __init__(
+        self,
+        yolo_path,
+        fast_ocr_model_name="cct-s-v2-global-model",
+    ):
         # 1. Load YOLO Detection model
         self.detector = YOLO(yolo_path)
-        
-        # 2. Load PyTorch OCR model
-        self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-        self.alphabet = '0123456789'
-        self.num_classes = len(self.alphabet) + 1
-        self.idx_to_char = {i + 1: char for i, char in enumerate(self.alphabet)}
-        
-        self.ocr_model = CRNN(32, 1, self.num_classes, 256).to(self.device)
-        self.ocr_model.load_state_dict(torch.load(ocr_path, map_location=self.device))
-        self.ocr_model.eval()
 
-    def decode_greedy(self, preds):
-        preds = preds.permute(1, 0, 2) # [B, T, C]
-        _, max_indices = torch.max(preds, 2)
-        batch_texts = []
-        for i in range(max_indices.size(0)):
-            indices = max_indices[i].cpu().numpy()
-            decoded_text = ""
-            last_idx = 0
-            for idx in indices:
-                if idx != 0 and idx != last_idx:
-                    decoded_text += self.idx_to_char[idx]
-                last_idx = idx
-            batch_texts.append(decoded_text)
-        return batch_texts
+        # 2. Load Fast-Plate-OCR v2 model (alphanumeric 0-9 + A-Z)
+        self.fast_ocr_model_name = fast_ocr_model_name
+        self.fast_ocr = LicensePlateRecognizer(
+            hub_ocr_model=fast_ocr_model_name,
+            device="cpu",
+        )
 
-    def run(self, image, conf_threshold=0.25):
-        # image: numpy array (BGR)
-        
-        # 1. Detect
+    def _predict_fast_ocr(self, crop_bgr):
+        t0 = time.perf_counter()
+        if self.fast_ocr.config.image_color_mode == "rgb":
+            crop_input = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
+        else:
+            crop_input = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
+
+        predictions = self.fast_ocr.run(
+            crop_input,
+            return_confidence=True,
+            remove_pad_char=True,
+        )
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+
+        if not predictions:
+            return "", 0.0, None, 0.0, elapsed_ms
+
+        pred = predictions[0]
+        raw_text = (pred.plate or "").strip()
+        ocr_conf = 0.0
+        if pred.char_probs is not None and len(pred.char_probs) > 0:
+            n_chars = len(raw_text)
+            valid_probs = pred.char_probs[:n_chars] if n_chars > 0 else pred.char_probs
+            if len(valid_probs) > 0:
+                ocr_conf = float(np.mean(valid_probs)) * 100.0
+
+        region = pred.region
+        region_conf = float(pred.region_prob) * 100.0 if pred.region_prob is not None else 0.0
+        return raw_text, ocr_conf, region, region_conf, elapsed_ms
+
+    def _crop_with_padding(self, image, x1, y1, x2, y2, pad_ratio=0.04):
+        h, w = image.shape[:2]
+        bw = max(1, x2 - x1)
+        bh = max(1, y2 - y1)
+        pad_x = int(bw * pad_ratio)
+        pad_y = int(bh * pad_ratio)
+        px1 = max(0, x1 - pad_x)
+        py1 = max(0, y1 - pad_y)
+        px2 = min(w, x2 + pad_x)
+        py2 = min(h, y2 + pad_y)
+        return image[py1:py2, px1:px2]
+
+    def run(self, image, conf_threshold=0.25, format_siv=True):
+        """
+        image: numpy array (BGR)
+        """
         results = self.detector(image, verbose=False, conf=conf_threshold)
         plates = []
-        
+
         for r in results:
             boxes = r.boxes.xyxy.cpu().numpy()
             confs = r.boxes.conf.cpu().numpy()
             for box, conf in zip(boxes, confs):
                 x1, y1, x2, y2 = map(int, box[:4])
-                
-                # 2. Crop
-                crop = image[y1:y2, x1:x2]
-                if crop.size == 0: continue
-                
-                # 3. OCR Preprocess
-                gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-                
-                # --- ASTUCE : Améliorer le contraste pour mieux séparer le 0 et le 8 ---
-                clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4,4))
-                gray = clahe.apply(gray)
-                
-                resized = cv2.resize(gray, (128, 32))
-                resized = resized.astype(np.float32) / 255.0
-                normalized = (resized - 0.5) / 0.5
-                tensor = torch.from_numpy(normalized).unsqueeze(0).unsqueeze(0).to(self.device)
-                
-                # 4. OCR Predict
-                with torch.no_grad():
-                    preds = self.ocr_model(tensor)
-                    text = self.decode_greedy(preds)[0]
-                
+
+                crop_tight = image[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
+                if crop_tight.size == 0:
+                    continue
+
+                crop_padded = self._crop_with_padding(image, x1, y1, x2, y2, pad_ratio=0.04)
+                raw_text, ocr_conf, region, region_conf, ocr_ms = self._predict_fast_ocr(crop_padded)
+                display_text = format_plate_display(raw_text, region) if format_siv else raw_text
+
                 plates.append({
                     'box': [x1, y1, x2, y2],
-                    'crop': crop,
-                    'text': text,
-                    'conf': float(conf) * 100
+                    'crop': crop_padded,
+                    'crop_rgb': cv2.cvtColor(crop_padded, cv2.COLOR_BGR2RGB),
+                    'text': display_text,
+                    'raw_text': raw_text,
+                    'conf': float(conf) * 100.0,
+                    'ocr_conf': ocr_conf,
+                    'ocr_ms': ocr_ms,
+                    'region': region,
+                    'region_conf': region_conf,
                 })
-        
+
         return plates
